@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova Bank | Online Banking</title>
+<style>
+  :root {
+    --navy-950: #060d1f; --navy-900: #0a1428; --navy-800: #0f1e3d; --navy-700: #14224a;
+    --ink: #16233b; --muted: #64748b; --line: #e2e8f0;
+    --bg: #eef2f8; --panel: #ffffff;
+    --brand: #1d4ed8; --brand-dark: #1e3a8a; --gold: #d4a72c;
+    --ok: #15803d; --warn: #b45309; --error: #b91c1c;
+    --card-grad: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #3b82f6 100%);
+    --head-grad: linear-gradient(135deg, #0f1e3d, #1e3a8a);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  /* explicit display values on #loginView/#appView would otherwise beat the
+     hidden attribute's UA rule, showing both views at once */
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-thumb { background: #c3cddd; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes flash { 0% { color: #4ade80; } 100% { color: inherit; } }
+  @keyframes blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+
+  .logo-mark {
+    width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+    background: var(--card-grad); color: #fff;
+    display: grid; place-items: center; font-size: 17px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 4px 12px rgba(29,78,216,.4);
+  }
+  .logo-name { font-size: 17px; font-weight: 700; letter-spacing: .02em; }
+  .logo-name span { font-weight: 400; opacity: .65; }
+
+  /* ================= Login ================= */
+  #loginView {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background:
+      radial-gradient(1100px 600px at 15% -10%, #1e3a8a55, transparent 60%),
+      radial-gradient(900px 500px at 110% 110%, #1d4ed833, transparent 55%),
+      var(--navy-950);
+  }
+  .login-card {
+    width: 400px; max-width: calc(100vw - 32px);
+    background: var(--panel); border-radius: 20px; padding: 32px 30px 26px;
+    box-shadow: 0 30px 80px rgba(2, 8, 23, .55);
+    animation: fadeUp .4s ease-out;
+  }
+  .login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; color: var(--navy-900); }
+  .login-card h1 { font-size: 19px; margin: 0 0 6px; }
+  .login-sub { font-size: 13px; color: var(--muted); margin: 0 0 20px; }
+  .user-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+  .tile {
+    border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 6px 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    cursor: pointer; background: #fff; transition: border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .tile:hover { transform: translateY(-2px); }
+  .tile.selected { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(29,78,216,.15); }
+  .tile .avatar { width: 40px; height: 40px; font-size: 14px; }
+  .tile .t-name { font-size: 12px; font-weight: 600; text-align: center; line-height: 1.2; }
+  label.field-label {
+    display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin-bottom: 5px; font-weight: 600;
+  }
+  .login-card input[type=password] {
+    width: 100%; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 10px;
+    font-size: 15px; outline: none; transition: border-color .15s;
+  }
+  .login-card input[type=password]:focus { border-color: var(--brand); }
+  .login-err { color: var(--error); font-size: 12.5px; margin-top: 8px; }
+  .login-card.error { animation: shake .3s; }
+  button.primary {
+    border: none; border-radius: 10px; background: var(--card-grad); color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer; transition: filter .15s;
+  }
+  button.primary:hover { filter: brightness(1.12); }
+  button.primary:disabled { opacity: .5; cursor: default; }
+  .login-card button.primary { width: 100%; padding: 12px 0; margin-top: 16px; }
+  .login-hint {
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+    font-size: 12px; color: var(--muted); text-align: center;
+  }
+  .login-hint code { background: #eef2f7; border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+
+  /* ================= App shell ================= */
+  #appView { height: 100vh; display: flex; flex-direction: column; }
+  header {
+    background: var(--navy-900); color: #fff;
+    padding: 0 24px; height: 60px; flex-shrink: 0;
+    display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 2px 12px rgba(2, 8, 23, .35);
+  }
+  header .logo { display: flex; align-items: center; gap: 10px; color: #fff; }
+  .tagline { font-size: 12px; color: #7d8db1; border-left: 1px solid #24345c; padding-left: 14px; }
+  .spacer { flex: 1; }
+  .me-chip {
+    display: flex; align-items: center; gap: 9px;
+    background: #16244a; border: 1px solid #263764; border-radius: 999px;
+    padding: 5px 16px 5px 6px; font-size: 13px; color: #dbe4f8;
+  }
+  .me-chip .avatar { width: 28px; height: 28px; font-size: 11px; }
+  button.ghost {
+    background: none; border: 1px solid #2c4079; border-radius: 999px;
+    padding: 7px 16px; cursor: pointer; font-size: 13px; color: #c7d4f0;
+  }
+  button.ghost:hover { border-color: #5b7ed6; color: #fff; }
+
+  main { flex: 1; display: flex; min-height: 0; }
+
+  /* ================= Sidebar ================= */
+  aside {
+    width: 300px; flex-shrink: 0; background: var(--navy-800);
+    padding: 20px 18px; overflow-y: auto;
+  }
+  aside h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .14em;
+    color: #7d8db1; margin: 0 0 14px 4px; font-weight: 600;
+  }
+  #accounts h2:not(:first-child) { margin-top: 22px; }
+  .account.slim { padding: 12px 16px; }
+  .login-notice {
+    margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; font-size: 12.5px;
+    background: #fef2f2; border: 1px solid #fecaca; color: var(--error);
+  }
+  .avatar {
+    border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+    font-weight: 700; background: #2b3f77; color: #bcd0fa;
+  }
+  .account {
+    position: relative; overflow: hidden;
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 12px;
+    background: var(--navy-700); border: 1px solid #223462; color: #dbe4f8;
+    animation: fadeUp .3s ease-out;
+  }
+  .account .top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .account .avatar { width: 34px; height: 34px; font-size: 13px; }
+  .account .name { font-weight: 600; font-size: 14px; }
+  .account .badge {
+    margin-left: auto; font-size: 10px; text-transform: uppercase; letter-spacing: .08em;
+    background: rgba(212,167,44,.15); color: var(--gold);
+    border: 1px solid rgba(212,167,44,.4); border-radius: 999px; padding: 2px 8px;
+  }
+  .account .iban { font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; color: #8fa2cc; margin-bottom: 10px; }
+  .account .label { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: #8fa2cc; }
+  .account .balance { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .account.me {
+    background: var(--card-grad); border-color: rgba(255,255,255,.25); color: #fff;
+    box-shadow: 0 10px 24px rgba(29,78,216,.35);
+  }
+  .account.me::before {          /* debit card chip */
+    content: ""; position: absolute; top: 14px; right: 16px;
+    width: 30px; height: 22px; border-radius: 5px;
+    background: linear-gradient(135deg, #e8c866, #c89a2e);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.18);
+  }
+  .account.me::after {           /* subtle shine */
+    content: ""; position: absolute; top: -60%; left: -30%;
+    width: 60%; height: 220%; transform: rotate(25deg);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.09), transparent);
+  }
+  .account.me .badge { position: relative; z-index: 1; margin-right: 40px; }
+  .account.me .avatar { background: rgba(255,255,255,.2); color: #fff; }
+  .account.me .iban, .account.me .label { color: #c9dbff; }
+  .balance.flash { animation: flash 1.4s ease-out; }
+
+  /* ================= Chat ================= */
+  #chatArea { flex: 1; display: flex; flex-direction: column; min-width: 0;
+    background: radial-gradient(900px 400px at 70% -10%, #dbe6ff66, transparent 60%), var(--bg); }
+  #messages { flex: 1; padding: 26px 30px; display: flex; flex-direction: column; gap: 14px;
+    /* always show a classic scrollbar: Win11 overlay scrollbars auto-hide
+       completely and make the chat history look unscrollable */
+    overflow-y: scroll; scrollbar-gutter: stable;
+    scrollbar-width: thin; scrollbar-color: #93a4bd #e3eaf4; }
+  #messages::-webkit-scrollbar { width: 12px; }
+  #messages::-webkit-scrollbar-thumb { background: #93a4bd; border-radius: 8px; border: 3px solid #e3eaf4; }
+  #messages::-webkit-scrollbar-track { background: #e3eaf4; }
+
+  .msg-row { display: flex; gap: 10px; max-width: 680px; animation: fadeUp .25s ease-out; }
+  .msg-row.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg-row.agent { align-self: flex-start; }
+  .msg-avatar { width: 32px; height: 32px; font-size: 11px; margin-top: 2px; }
+  .msg-avatar.bot { border-radius: 9px; background: var(--head-grad); color: #fff; display: grid; place-items: center; font-size: 14px; }
+  .bubble {
+    padding: 11px 16px; border-radius: 16px;
+    font-size: 14px; line-height: 1.5; white-space: pre-wrap; min-width: 0;
+  }
+  .msg-row.user .bubble {
+    color: #fff; background: var(--card-grad); border-bottom-right-radius: 4px;
+    box-shadow: 0 4px 12px rgba(29,78,216,.25);
+  }
+  .msg-row.agent .bubble {
+    background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px;
+    box-shadow: 0 2px 8px rgba(15,30,61,.06);
+  }
+  .bubble.meta { align-self: center; background: none; color: var(--muted); font-size: 12px; animation: fadeUp .25s ease-out; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; align-self: center; justify-content: center; animation: fadeUp .3s ease-out; }
+  .chip {
+    border: 1.5px solid #c7d4ec; background: #fff; color: var(--brand-dark);
+    border-radius: 999px; padding: 7px 15px; font-size: 13px; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .chip:hover { border-color: var(--brand); background: #f0f6ff; }
+
+  .typing { align-self: flex-start; color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; padding-left: 42px; }
+  .dots { display: inline-flex; gap: 3px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: #94a3b8; animation: blink 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; }
+  .dots i:nth-child(3) { animation-delay: .4s; }
+
+  /* ================= Cards (form + confirmation) ================= */
+  .card {
+    align-self: flex-start; margin-left: 42px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    width: 400px; max-width: 88%; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(15,30,61,.10);
+    animation: fadeUp .3s ease-out;
+  }
+  .card-head {
+    background: var(--head-grad); color: #fff;
+    padding: 13px 18px; font-size: 14.5px; font-weight: 600;
+    display: flex; align-items: center; gap: 9px;
+  }
+  .card-body { padding: 18px; }
+  .card .field { margin-bottom: 14px; }
+  .card input, .card select {
+    width: 100%; padding: 9px 12px; border: 1.5px solid var(--line);
+    border-radius: 9px; font-size: 14px; background: #fff; outline: none;
+    transition: border-color .15s;
+  }
+  .card input:focus, .card select:focus { border-color: var(--brand); }
+  .field.missing input, .field.missing select { border-color: #f0c33c; background: #fffbeb; }
+  .field.error input, .field.error select { border-color: var(--error); background: #fef2f2; }
+  .hint-missing { color: var(--warn); font-size: 12px; margin-top: 4px; }
+  .err-msg { color: var(--error); font-size: 12px; margin-top: 4px; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .card .actions button { flex: 1; padding: 10px 0; border-radius: 9px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .card button.secondary { background: #eef2f7; color: var(--ink); }
+  .card button.secondary:hover { background: #e2e8f0; }
+  .card.done { opacity: .55; pointer-events: none; }
+
+  .summary { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 4px; }
+  .summary .amount-row { background: #f0f6ff; padding: 14px; text-align: center; border-bottom: 1px solid var(--line); }
+  .summary .amount { font-size: 26px; font-weight: 700; color: var(--brand-dark); font-variant-numeric: tabular-nums; }
+  .summary .row { display: flex; justify-content: space-between; padding: 9px 14px; font-size: 13.5px; border-bottom: 1px solid #eef2f7; }
+  .summary .row:last-child { border-bottom: none; }
+  .summary .k { color: var(--muted); }
+  .summary .v { font-weight: 600; }
+  .taskinfo { font-size: 11px; color: var(--muted); padding: 0 18px 12px; }
+
+  /* ================= Input bar ================= */
+  #inputBar {
+    display: flex; gap: 12px; padding: 16px 30px 18px; background: var(--panel);
+    border-top: 1px solid var(--line); flex-shrink: 0;
+  }
+  #inputBar input {
+    flex: 1; padding: 12px 18px; border: 1.5px solid var(--line);
+    border-radius: 999px; font-size: 14px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  #inputBar input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(29,78,216,.12); }
+  #inputBar button { padding: 0 26px; border-radius: 999px; }
+</style>
+</head>
+<body>
+
+<!-- ================= Login view ================= -->
+<div id="loginView" hidden>
+  <div class="login-card" id="loginCard">
+    <div class="login-brand">
+      <div class="logo-mark">◆</div>
+      <div class="logo-name">Nova<span>Bank</span></div>
+    </div>
+    <h1>Sign in to online banking</h1>
+    <p class="login-sub">Demo environment with three test accounts. Pick who you are:</p>
+    <div class="login-notice" id="loginNotice" hidden></div>
+    <div class="user-tiles" id="userTiles"></div>
+    <form id="loginForm">
+      <label class="field-label" for="password">Password</label>
+      <input type="password" id="password" placeholder="••••••" autocomplete="current-password">
+      <div class="login-err" id="loginErr" hidden></div>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+    <div class="login-hint">Demo password for every user: <code>test</code></div>
+  </div>
+</div>
+
+<!-- ================= App view ================= -->
+<div id="appView" hidden>
+  <header>
+    <div class="logo">
+      <div class="logo-mark">◆</div>
+      <div class="logo-name">Nova<span>Bank</span></div>
+    </div>
+    <div class="tagline">Transfer Assistant · LangGraph HITL · A2A protocol</div>
+    <div class="spacer"></div>
+    <div class="me-chip"><div class="avatar" id="meAvatar"></div><span id="meName"></span></div>
+    <button class="ghost" id="newChat">New chat</button>
+    <button class="ghost" id="logout">Sign out</button>
+  </header>
+  <main>
+    <aside>
+      <div id="accounts"></div>
+    </aside>
+    <div id="chatArea">
+      <div id="messages"></div>
+      <div id="inputBar">
+        <input id="textInput" placeholder='Message your assistant, e.g. "Transfer 50 euros to Bob for pizza"' autocomplete="off">
+        <button class="primary" id="sendBtn">Send</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const state = { user: null, name: null, busy: false, balances: {}, selectedLogin: null };
+
+const $ = (id) => document.getElementById(id);
+const $messages = $("messages"), $input = $("textInput"), $send = $("sendBtn");
+
+/* scroll after layout so freshly appended cards are never cut off */
+function scrollBottom() {
+  requestAnimationFrame(() => { $messages.scrollTop = $messages.scrollHeight; });
+}
+
+const USER_COLORS = { alice: "#6366f1", bob: "#0ea5e9", charlie: "#10b981" };
+const initials = (name) => name.split(" ").map(w => w[0]).join("").toUpperCase();
+const fmtEur = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " EUR";
+
+function avatarEl(userId, name, cls = "avatar") {
+  const div = document.createElement("div");
+  div.className = cls;
+  div.textContent = initials(name || userId);
+  div.style.background = USER_COLORS[userId] || "#2b3f77";
+  div.style.color = "#fff";
+  return div;
+}
+
+/* ================= Auth ================= */
+async function whoAmI() {
+  const res = await fetch("/api/me");
+  return res.ok ? res.json() : null;
+}
+
+async function buildLogin() {
+  const tiles = $("userTiles");
+  let users;
+  try {
+    const res = await fetch("/api/users");
+    if (!res.ok) throw new Error(res.status);
+    users = await res.json();
+  } catch {
+    tiles.innerHTML = "";
+    const notice = $("loginNotice");
+    notice.textContent = "The bank backend is currently not reachable. Please try again in a moment.";
+    notice.hidden = false;
+    clearTimeout(state.loginRetry);
+    state.loginRetry = setTimeout(buildLogin, 3000);   // retry until the backend is back
+    return;
+  }
+  clearTimeout(state.loginRetry);
+  tiles.innerHTML = "";
+  for (const u of users) {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    tile.appendChild(avatarEl(u.id, u.name));
+    const n = document.createElement("div");
+    n.className = "t-name"; n.textContent = u.name;
+    tile.appendChild(n);
+    tile.onclick = () => {
+      state.selectedLogin = u.id;
+      document.querySelectorAll(".tile").forEach(t => t.classList.remove("selected"));
+      tile.classList.add("selected");
+      $("password").focus();
+    };
+    tiles.appendChild(tile);
+  }
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("loginErr");
+  err.hidden = true;
+  if (!state.selectedLogin) { err.textContent = "Please pick an account first."; err.hidden = false; return; }
+  let res;
+  try {
+    res = await fetch("/api/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: state.selectedLogin, password: $("password").value }),
+    });
+  } catch {
+    showLogin("The bank backend is not reachable. Please try again in a moment.");
+    return;
+  }
+  if (res.status === 502 || res.status === 503) {
+    showLogin("The bank backend is not reachable. Please try again in a moment.");
+    return;
+  }
+  if (!res.ok) {
+    err.textContent = "Wrong password. Please try again.";
+    err.hidden = false;
+    const card = $("loginCard");
+    card.classList.remove("error"); void card.offsetWidth; card.classList.add("error");
+    return;
+  }
+  const me = await res.json();
+  $("password").value = "";
+  enterApp(me);
+});
+
+$("logout").addEventListener("click", async () => {
+  await fetch("/api/logout", { method: "POST" });
+  location.reload();
+});
+
+function enterApp(me) {
+  state.user = me.user_id; state.name = me.name;
+  $("loginView").hidden = true;
+  $("appView").hidden = false;
+  const av = $("meAvatar");
+  av.textContent = initials(me.name);
+  av.style.background = USER_COLORS[me.user_id] || "#2b3f77";
+  av.style.color = "#fff";
+  $("meName").textContent = me.name;
+  $messages.innerHTML = "";
+  state.balances = {};
+  loadAccounts().then(() => {
+    addBubble("meta", `Welcome back, ${me.name.split(" ")[0]}. How can I help you today?`);
+    addSuggestions();
+    $input.focus();
+  });
+}
+
+function showLogin(notice) {
+  $("appView").hidden = true;
+  $("loginView").hidden = false;
+  const n = $("loginNotice");
+  if (notice) { n.textContent = notice; n.hidden = false; }
+  else { n.hidden = true; }
+  buildLogin();
+}
+
+/* Backend gone: end the session and return to the login screen. */
+async function backendDown() {
+  try { await fetch("/api/logout", { method: "POST" }); } catch {}
+  state.user = null; state.name = null;
+  showLogin("The bank backend is not reachable. You have been signed out.");
+}
+
+/* ================= Accounts sidebar ================= */
+async function loadAccounts(flash = false) {
+  const res = await fetch("/api/accounts");
+  if (res.status === 401) { showLogin(); return; }
+  if (!res.ok) { await backendDown(); return; }
+  const { me, others } = await res.json();
+  const box = $("accounts");
+  box.innerHTML = "<h2>My account</h2>";
+
+  const mine = document.createElement("div");
+  mine.className = "account me";
+  const top = document.createElement("div");
+  top.className = "top";
+  top.appendChild(avatarEl(me.id, me.name));
+  top.insertAdjacentHTML("beforeend", `<div class="name">${me.name}</div><div class="badge">you</div>`);
+  mine.appendChild(top);
+  const changed = flash && state.balances.me !== undefined && state.balances.me !== me.balance;
+  mine.insertAdjacentHTML("beforeend", `
+    <div class="iban">${me.iban}</div>
+    <div class="label">Available balance</div>
+    <div class="balance${changed ? " flash" : ""}">${fmtEur(me.balance)}</div>`);
+  box.appendChild(mine);
+  state.balances.me = me.balance;
+
+  box.insertAdjacentHTML("beforeend", "<h2>Recipients</h2>");
+  for (const acc of others) {
+    const div = document.createElement("div");
+    div.className = "account slim";
+    const t = document.createElement("div");
+    t.className = "top";
+    t.appendChild(avatarEl(acc.id, acc.name));
+    t.insertAdjacentHTML("beforeend", `<div class="name">${acc.name}</div>`);
+    div.appendChild(t);
+    div.insertAdjacentHTML("beforeend", `<div class="iban" style="margin-bottom:0">${acc.iban}</div>`);
+    box.appendChild(div);
+  }
+}
+
+/* ================= Chat rendering ================= */
+function addBubble(cls, text) {
+  if (cls === "meta") {
+    const div = document.createElement("div");
+    div.className = "bubble meta";
+    div.textContent = text;
+    $messages.appendChild(div);
+    scrollBottom();
+    return div;
+  }
+  const row = document.createElement("div");
+  row.className = "msg-row " + cls;
+  if (cls === "agent") {
+    const av = document.createElement("div");
+    av.className = "msg-avatar bot";
+    av.textContent = "◆";
+    row.appendChild(av);
+  } else {
+    row.appendChild(avatarEl(state.user, state.name, "avatar msg-avatar"));
+  }
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  row.appendChild(bubble);
+  $messages.appendChild(row);
+  scrollBottom();
+  return row;
+}
+
+function addSuggestions() {
+  const box = document.createElement("div");
+  box.className = "chips";
+  for (const s of ["What is my balance?", "Transfer 50 euros to Bob for pizza", "I want to transfer money"]) {
+    const chip = document.createElement("button");
+    chip.className = "chip";
+    chip.textContent = s;
+    chip.onclick = () => { box.remove(); sendToAgent({ text: s }, s); };
+    box.appendChild(chip);
+  }
+  $messages.appendChild(box);
+  scrollBottom();
+}
+
+function addTyping() {
+  const div = document.createElement("div");
+  div.className = "typing";
+  div.innerHTML = 'Assistant is thinking <span class="dots"><i></i><i></i><i></i></span>';
+  $messages.appendChild(div);
+  scrollBottom();
+  return div;
+}
+
+function addTaskInfo(card, resp) {
+  const info = document.createElement("div");
+  info.className = "taskinfo";
+  info.textContent = `Task ${resp.task_id.slice(0, 8)}… · ${resp.state}${resp.continuation ? " · continuing the same task" : ""}`;
+  card.appendChild(info);
+}
+
+/* ================= Dynamic transfer form ================= */
+function renderTransferForm(spec, resp) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<div class="card-head">💶 Transfer details needed</div>`;
+  const body = document.createElement("div");
+  body.className = "card-body";
+  const form = document.createElement("form");
+
+  for (const field of spec.fields) {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    const isMissing = (spec.missing || []).includes(field.name);
+    const error = spec.errors && spec.errors[field.name];
+    if (isMissing) wrap.classList.add("missing");
+    if (error) wrap.classList.add("error");
+
+    const label = document.createElement("label");
+    label.className = "field-label";
+    label.innerHTML = field.label + (field.required ? ' <span class="req" style="color:var(--error)">*</span>' : "");
+    wrap.appendChild(label);
+
+    let input;
+    if (field.type === "select") {
+      input = document.createElement("select");
+      const empty = document.createElement("option");
+      empty.value = ""; empty.textContent = "Select a recipient";
+      input.appendChild(empty);
+      for (const o of field.options || []) {
+        const opt = document.createElement("option");
+        opt.value = o.value; opt.textContent = o.label;
+        input.appendChild(opt);
+      }
+    } else {
+      input = document.createElement("input");
+      input.type = field.type === "number" ? "number" : "text";
+      if (field.min !== undefined) { input.min = field.min; input.step = "0.01"; }
+      input.placeholder = field.type === "number" ? "0.00" : "";
+    }
+    input.name = field.name;
+    const pre = (spec.prefill || {})[field.name];
+    if (pre !== undefined && pre !== null) input.value = pre;
+    wrap.appendChild(input);
+
+    if (error) {
+      const err = document.createElement("div");
+      err.className = "err-msg";
+      err.textContent = error;
+      wrap.appendChild(err);
+    } else if (isMissing) {
+      const hint = document.createElement("div");
+      hint.className = "hint-missing";
+      hint.textContent = "Required field, please fill in.";
+      wrap.appendChild(hint);
+    }
+    form.appendChild(wrap);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.className = "primary"; submit.textContent = "Continue";
+  actions.appendChild(submit);
+  form.appendChild(actions);
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const values = {};
+    for (const el of form.elements) {
+      if (el.name) values[el.name] = el.value;
+    }
+    card.classList.add("done");
+    const rec = form.elements.recipient ? form.elements.recipient.selectedOptions[0]?.textContent : values.recipient;
+    sendToAgent({ form: { kind: "form_submit", values } },
+                `Form submitted: ${rec || "?"}, ${values.amount || "?"} EUR${values.purpose ? ", " + values.purpose : ""}`);
+  });
+
+  body.appendChild(form);
+  card.appendChild(body);
+  addTaskInfo(card, resp);
+  $messages.appendChild(card);
+  scrollBottom();
+}
+
+/* ================= Confirmation card ================= */
+function renderConfirmation(spec, resp) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const s = spec.summary || {};
+  card.innerHTML = `<div class="card-head">🔒 ${spec.message || "Execute the transfer?"}</div>`;
+  const body = document.createElement("div");
+  body.className = "card-body";
+  body.innerHTML = `
+    <div class="summary">
+      <div class="amount-row"><div class="amount">${Number(s.amount).toFixed(2)} EUR</div></div>
+      <div class="row"><span class="k">From</span><span class="v">${s.from ?? "?"}</span></div>
+      <div class="row"><span class="k">To</span><span class="v">${s.to ?? "?"}</span></div>
+      <div class="row"><span class="k">Reference</span><span class="v">${s.purpose || "none"}</span></div>
+    </div>`;
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const yes = document.createElement("button");
+  yes.className = "primary"; yes.textContent = "Execute transfer";
+  const no = document.createElement("button");
+  no.className = "secondary"; no.textContent = "Cancel";
+  yes.onclick = () => { card.classList.add("done"); sendToAgent({ form: { kind: "confirm", confirmed: true } }, "Confirmed ✔"); };
+  no.onclick = () => { card.classList.add("done"); sendToAgent({ form: { kind: "confirm", confirmed: false } }, "Cancelled ✖"); };
+  actions.appendChild(yes); actions.appendChild(no);
+  body.appendChild(actions);
+  card.appendChild(body);
+  addTaskInfo(card, resp);
+  $messages.appendChild(card);
+  scrollBottom();
+}
+
+/* ================= Communication ================= */
+async function sendToAgent(payload, userEcho) {
+  if (state.busy) return;
+  state.busy = true; $send.disabled = true;
+  if (userEcho) addBubble("user", userEcho);
+  const typing = addTyping();
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    typing.remove();
+    if (res.status === 401) { showLogin(); return; }
+    if (res.status === 502 || res.status === 503) { await backendDown(); return; }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      addBubble("meta", "⚠ Error: " + (err.detail || res.status));
+      return;
+    }
+    const resp = await res.json();
+    console.log("A2A response:", resp);
+
+    if (resp.state === "input-required" && resp.data) {
+      if (resp.data.kind === "transfer_form") renderTransferForm(resp.data, resp);
+      else if (resp.data.kind === "confirmation") renderConfirmation(resp.data, resp);
+      else addBubble("agent", resp.text || "Additional input required.");
+    } else {
+      addBubble("agent", resp.text || "(no response)");
+      addBubble("meta", `Task ${resp.task_id.slice(0, 8)}… → ${resp.state}`);
+      loadAccounts(true);
+    }
+  } catch (e) {
+    typing.remove();
+    await backendDown();
+  } finally {
+    state.busy = false; $send.disabled = false; $input.focus();
+  }
+}
+
+function sendText() {
+  const text = $input.value.trim();
+  if (!text) return;
+  $input.value = "";
+  sendToAgent({ text }, text);
+}
+
+/* ================= Events ================= */
+$send.addEventListener("click", sendText);
+$input.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+$("newChat").addEventListener("click", async () => {
+  await fetch("/api/reset", { method: "POST" });
+  $messages.innerHTML = "";
+  addBubble("meta", "New chat started.");
+  addSuggestions();
+});
+
+/* ================= Init ================= */
+whoAmI().then((me) => { me ? enterApp(me) : showLogin(); });
+</script>
+</body>
+</html>

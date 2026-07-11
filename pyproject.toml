@@ -1,0 +1,18 @@
+[project]
+name = "bank-transfer-poc"
+version = "0.1.0"
+description = "POC: LangGraph HITL bank transfers via A2A protocol"
+requires-python = ">=3.11"
+dependencies = [
+    "a2a-sdk[http-server]>=1.1.0",
+    "langgraph>=0.4",
+    "langchain>=0.3",
+    "langchain-openai>=0.3",
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "httpx>=0.28",
+    "python-dotenv>=1.0",
+]
+
+[tool.uv]
+package = false
